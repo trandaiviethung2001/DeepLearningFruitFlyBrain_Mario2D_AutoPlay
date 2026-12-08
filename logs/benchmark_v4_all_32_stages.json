@@ -1,0 +1,1395 @@
+{
+  "checkpoint": "checkpoints/connectome_ppo_v4.pt",
+  "model_type": "connectome",
+  "auto_unlatch": true,
+  "overall": {
+    "total_stages": 32,
+    "greedy_cleared": 1,
+    "sample_cleared_stages": 2,
+    "greedy_avg_x": 523.1,
+    "sample_avg_x": 586.1
+  },
+  "biome_summary": {
+    "Overworld": {
+      "stages": 13,
+      "greedy_wins": 1,
+      "greedy_avg_x": 779.8,
+      "sample_avg_x": 835.0,
+      "sample_stages_cleared": 2
+    },
+    "Underground": {
+      "stages": 2,
+      "greedy_wins": 0,
+      "greedy_avg_x": 561.0,
+      "sample_avg_x": 494.2,
+      "sample_stages_cleared": 0
+    },
+    "Athletics": {
+      "stages": 7,
+      "greedy_wins": 0,
+      "greedy_avg_x": 326.6,
+      "sample_avg_x": 467.0,
+      "sample_stages_cleared": 0
+    },
+    "Underwater": {
+      "stages": 2,
+      "greedy_wins": 0,
+      "greedy_avg_x": 298.0,
+      "sample_avg_x": 396.7,
+      "sample_stages_cleared": 0
+    },
+    "Castle": {
+      "stages": 8,
+      "greedy_wins": 0,
+      "greedy_avg_x": 324.6,
+      "sample_avg_x": 356.2,
+      "sample_stages_cleared": 0
+    }
+  },
+  "stages": [
+    {
+      "stage": "1-1",
+      "biome": "Overworld",
+      "greedy": {
+        "max_x": 3161,
+        "return": 3024.0,
+        "steps": 488,
+        "flag_get": true,
+        "terminated": true,
+        "truncated": false
+      },
+      "sample_mean_x": 2254.7,
+      "sample_peak_x": 3161,
+      "sample_wins": 1,
+      "sample_episodes": 3,
+      "sample_runs": [
+        {
+          "max_x": 2471,
+          "return": 2335.0,
+          "steps": 401,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 1132,
+          "return": 1041.0,
+          "steps": 169,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 3161,
+          "return": 3015.0,
+          "steps": 529,
+          "flag_get": true,
+          "terminated": true,
+          "truncated": false
+        }
+      ]
+    },
+    {
+      "stage": "1-2",
+      "biome": "Underground",
+      "greedy": {
+        "max_x": 852,
+        "return": 769.0,
+        "steps": 145,
+        "flag_get": false,
+        "terminated": true,
+        "truncated": false
+      },
+      "sample_mean_x": 720.7,
+      "sample_peak_x": 853,
+      "sample_wins": 0,
+      "sample_episodes": 3,
+      "sample_runs": [
+        {
+          "max_x": 650,
+          "return": 574.0,
+          "steps": 99,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 853,
+          "return": 758.0,
+          "steps": 258,
+          "flag_get": false,
+          "terminated": false,
+          "truncated": true
+        },
+        {
+          "max_x": 659,
+          "return": 582.0,
+          "steps": 100,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        }
+      ]
+    },
+    {
+      "stage": "1-3",
+      "biome": "Athletics",
+      "greedy": {
+        "max_x": 298,
+        "return": 233.0,
+        "steps": 41,
+        "flag_get": false,
+        "terminated": true,
+        "truncated": false
+      },
+      "sample_mean_x": 607.0,
+      "sample_peak_x": 709,
+      "sample_wins": 0,
+      "sample_episodes": 3,
+      "sample_runs": [
+        {
+          "max_x": 709,
+          "return": 631.0,
+          "steps": 106,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 698,
+          "return": 621.0,
+          "steps": 99,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 414,
+          "return": 345.0,
+          "steps": 60,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        }
+      ]
+    },
+    {
+      "stage": "1-4",
+      "biome": "Castle",
+      "greedy": {
+        "max_x": 454,
+        "return": 384.0,
+        "steps": 73,
+        "flag_get": false,
+        "terminated": true,
+        "truncated": false
+      },
+      "sample_mean_x": 549.3,
+      "sample_peak_x": 744,
+      "sample_wins": 0,
+      "sample_episodes": 3,
+      "sample_runs": [
+        {
+          "max_x": 744,
+          "return": 663.0,
+          "steps": 121,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 453,
+          "return": 383.0,
+          "steps": 73,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 451,
+          "return": 379.0,
+          "steps": 82,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        }
+      ]
+    },
+    {
+      "stage": "2-1",
+      "biome": "Overworld",
+      "greedy": {
+        "max_x": 650,
+        "return": 574.0,
+        "steps": 99,
+        "flag_get": false,
+        "terminated": true,
+        "truncated": false
+      },
+      "sample_mean_x": 1158.3,
+      "sample_peak_x": 1514,
+      "sample_wins": 0,
+      "sample_episodes": 3,
+      "sample_runs": [
+        {
+          "max_x": 1506,
+          "return": 1400.0,
+          "steps": 245,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 455,
+          "return": 386.0,
+          "steps": 64,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 1514,
+          "return": 1407.0,
+          "steps": 249,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        }
+      ]
+    },
+    {
+      "stage": "2-2",
+      "biome": "Underwater",
+      "greedy": {
+        "max_x": 298,
+        "return": 233.0,
+        "steps": 41,
+        "flag_get": false,
+        "terminated": true,
+        "truncated": false
+      },
+      "sample_mean_x": 396.7,
+      "sample_peak_x": 514,
+      "sample_wins": 0,
+      "sample_episodes": 3,
+      "sample_runs": [
+        {
+          "max_x": 514,
+          "return": 439.0,
+          "steps": 174,
+          "flag_get": false,
+          "terminated": false,
+          "truncated": true
+        },
+        {
+          "max_x": 514,
+          "return": 438.0,
+          "steps": 180,
+          "flag_get": false,
+          "terminated": false,
+          "truncated": true
+        },
+        {
+          "max_x": 162,
+          "return": 97.0,
+          "steps": 124,
+          "flag_get": false,
+          "terminated": false,
+          "truncated": true
+        }
+      ]
+    },
+    {
+      "stage": "2-3",
+      "biome": "Athletics",
+      "greedy": {
+        "max_x": 362,
+        "return": 297.0,
+        "steps": 50,
+        "flag_get": false,
+        "terminated": true,
+        "truncated": false
+      },
+      "sample_mean_x": 621.3,
+      "sample_peak_x": 1090,
+      "sample_wins": 0,
+      "sample_episodes": 3,
+      "sample_runs": [
+        {
+          "max_x": 1090,
+          "return": 1000.0,
+          "steps": 166,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 377,
+          "return": 308.0,
+          "steps": 59,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 397,
+          "return": 328.0,
+          "steps": 58,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        }
+      ]
+    },
+    {
+      "stage": "2-4",
+      "biome": "Castle",
+      "greedy": {
+        "max_x": 376,
+        "return": 310.0,
+        "steps": 52,
+        "flag_get": false,
+        "terminated": true,
+        "truncated": false
+      },
+      "sample_mean_x": 327.0,
+      "sample_peak_x": 374,
+      "sample_wins": 0,
+      "sample_episodes": 3,
+      "sample_runs": [
+        {
+          "max_x": 299,
+          "return": 234.0,
+          "steps": 41,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 374,
+          "return": 307.0,
+          "steps": 52,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 308,
+          "return": 242.0,
+          "steps": 44,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        }
+      ]
+    },
+    {
+      "stage": "3-1",
+      "biome": "Overworld",
+      "greedy": {
+        "max_x": 397,
+        "return": 331.0,
+        "steps": 55,
+        "flag_get": false,
+        "terminated": true,
+        "truncated": false
+      },
+      "sample_mean_x": 345.3,
+      "sample_peak_x": 350,
+      "sample_wins": 0,
+      "sample_episodes": 3,
+      "sample_runs": [
+        {
+          "max_x": 346,
+          "return": 279.0,
+          "steps": 56,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 350,
+          "return": 284.0,
+          "steps": 49,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 340,
+          "return": 273.0,
+          "steps": 60,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        }
+      ]
+    },
+    {
+      "stage": "3-2",
+      "biome": "Overworld",
+      "greedy": {
+        "max_x": 341,
+        "return": 276.0,
+        "steps": 47,
+        "flag_get": false,
+        "terminated": true,
+        "truncated": false
+      },
+      "sample_mean_x": 1779.3,
+      "sample_peak_x": 3337,
+      "sample_wins": 1,
+      "sample_episodes": 3,
+      "sample_runs": [
+        {
+          "max_x": 3337,
+          "return": 3197.0,
+          "steps": 500,
+          "flag_get": true,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 1001,
+          "return": 916.0,
+          "steps": 142,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 1000,
+          "return": 914.0,
+          "steps": 145,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        }
+      ]
+    },
+    {
+      "stage": "3-3",
+      "biome": "Athletics",
+      "greedy": {
+        "max_x": 298,
+        "return": 233.0,
+        "steps": 41,
+        "flag_get": false,
+        "terminated": true,
+        "truncated": false
+      },
+      "sample_mean_x": 604.3,
+      "sample_peak_x": 727,
+      "sample_wins": 0,
+      "sample_episodes": 3,
+      "sample_runs": [
+        {
+          "max_x": 727,
+          "return": 650.0,
+          "steps": 103,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 727,
+          "return": 650.0,
+          "steps": 103,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 359,
+          "return": 291.0,
+          "steps": 52,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        }
+      ]
+    },
+    {
+      "stage": "3-4",
+      "biome": "Castle",
+      "greedy": {
+        "max_x": 350,
+        "return": 284.0,
+        "steps": 48,
+        "flag_get": false,
+        "terminated": true,
+        "truncated": false
+      },
+      "sample_mean_x": 301.7,
+      "sample_peak_x": 357,
+      "sample_wins": 0,
+      "sample_episodes": 3,
+      "sample_runs": [
+        {
+          "max_x": 271,
+          "return": 207.0,
+          "steps": 37,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 357,
+          "return": 290.0,
+          "steps": 54,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 277,
+          "return": 212.0,
+          "steps": 44,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        }
+      ]
+    },
+    {
+      "stage": "4-1",
+      "biome": "Overworld",
+      "greedy": {
+        "max_x": 536,
+        "return": 464.0,
+        "steps": 85,
+        "flag_get": false,
+        "terminated": true,
+        "truncated": false
+      },
+      "sample_mean_x": 474.3,
+      "sample_peak_x": 542,
+      "sample_wins": 0,
+      "sample_episodes": 3,
+      "sample_runs": [
+        {
+          "max_x": 439,
+          "return": 367.0,
+          "steps": 77,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 442,
+          "return": 371.0,
+          "steps": 76,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 542,
+          "return": 469.0,
+          "steps": 80,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        }
+      ]
+    },
+    {
+      "stage": "4-2",
+      "biome": "Underground",
+      "greedy": {
+        "max_x": 270,
+        "return": 206.0,
+        "steps": 37,
+        "flag_get": false,
+        "terminated": true,
+        "truncated": false
+      },
+      "sample_mean_x": 267.7,
+      "sample_peak_x": 330,
+      "sample_wins": 0,
+      "sample_episodes": 3,
+      "sample_runs": [
+        {
+          "max_x": 274,
+          "return": 210.0,
+          "steps": 38,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 199,
+          "return": 137.0,
+          "steps": 30,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 330,
+          "return": 263.0,
+          "steps": 48,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        }
+      ]
+    },
+    {
+      "stage": "4-3",
+      "biome": "Athletics",
+      "greedy": {
+        "max_x": 389,
+        "return": 322.0,
+        "steps": 54,
+        "flag_get": false,
+        "terminated": true,
+        "truncated": false
+      },
+      "sample_mean_x": 345.0,
+      "sample_peak_x": 543,
+      "sample_wins": 0,
+      "sample_episodes": 3,
+      "sample_runs": [
+        {
+          "max_x": 246,
+          "return": 184.0,
+          "steps": 37,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 246,
+          "return": 183.0,
+          "steps": 37,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 543,
+          "return": 468.0,
+          "steps": 86,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        }
+      ]
+    },
+    {
+      "stage": "4-4",
+      "biome": "Castle",
+      "greedy": {
+        "max_x": 201,
+        "return": 139.0,
+        "steps": 32,
+        "flag_get": false,
+        "terminated": true,
+        "truncated": false
+      },
+      "sample_mean_x": 196.7,
+      "sample_peak_x": 199,
+      "sample_wins": 0,
+      "sample_episodes": 3,
+      "sample_runs": [
+        {
+          "max_x": 195,
+          "return": 134.0,
+          "steps": 32,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 199,
+          "return": 137.0,
+          "steps": 32,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 196,
+          "return": 134.0,
+          "steps": 33,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        }
+      ]
+    },
+    {
+      "stage": "5-1",
+      "biome": "Overworld",
+      "greedy": {
+        "max_x": 184,
+        "return": 123.0,
+        "steps": 24,
+        "flag_get": false,
+        "terminated": true,
+        "truncated": false
+      },
+      "sample_mean_x": 741.3,
+      "sample_peak_x": 805,
+      "sample_wins": 0,
+      "sample_episodes": 3,
+      "sample_runs": [
+        {
+          "max_x": 614,
+          "return": 540.0,
+          "steps": 86,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 805,
+          "return": 724.0,
+          "steps": 125,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 805,
+          "return": 723.0,
+          "steps": 130,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        }
+      ]
+    },
+    {
+      "stage": "5-2",
+      "biome": "Overworld",
+      "greedy": {
+        "max_x": 1292,
+        "return": 1194.0,
+        "steps": 209,
+        "flag_get": false,
+        "terminated": true,
+        "truncated": false
+      },
+      "sample_mean_x": 813.0,
+      "sample_peak_x": 968,
+      "sample_wins": 0,
+      "sample_episodes": 3,
+      "sample_runs": [
+        {
+          "max_x": 735,
+          "return": 654.0,
+          "steps": 119,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 968,
+          "return": 882.0,
+          "steps": 149,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 736,
+          "return": 655.0,
+          "steps": 117,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        }
+      ]
+    },
+    {
+      "stage": "5-3",
+      "biome": "Athletics",
+      "greedy": {
+        "max_x": 298,
+        "return": 233.0,
+        "steps": 41,
+        "flag_get": false,
+        "terminated": true,
+        "truncated": false
+      },
+      "sample_mean_x": 191.0,
+      "sample_peak_x": 283,
+      "sample_wins": 0,
+      "sample_episodes": 3,
+      "sample_runs": [
+        {
+          "max_x": 159,
+          "return": 98.0,
+          "steps": 21,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 283,
+          "return": 219.0,
+          "steps": 39,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 131,
+          "return": 71.0,
+          "steps": 20,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        }
+      ]
+    },
+    {
+      "stage": "5-4",
+      "biome": "Castle",
+      "greedy": {
+        "max_x": 376,
+        "return": 310.0,
+        "steps": 52,
+        "flag_get": false,
+        "terminated": true,
+        "truncated": false
+      },
+      "sample_mean_x": 327.0,
+      "sample_peak_x": 374,
+      "sample_wins": 0,
+      "sample_episodes": 3,
+      "sample_runs": [
+        {
+          "max_x": 299,
+          "return": 234.0,
+          "steps": 41,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 374,
+          "return": 307.0,
+          "steps": 52,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 308,
+          "return": 242.0,
+          "steps": 44,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        }
+      ]
+    },
+    {
+      "stage": "6-1",
+      "biome": "Overworld",
+      "greedy": {
+        "max_x": 647,
+        "return": 572.0,
+        "steps": 99,
+        "flag_get": false,
+        "terminated": true,
+        "truncated": false
+      },
+      "sample_mean_x": 440.0,
+      "sample_peak_x": 492,
+      "sample_wins": 0,
+      "sample_episodes": 3,
+      "sample_runs": [
+        {
+          "max_x": 492,
+          "return": 421.0,
+          "steps": 74,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 486,
+          "return": 414.0,
+          "steps": 73,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 342,
+          "return": 274.0,
+          "steps": 59,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        }
+      ]
+    },
+    {
+      "stage": "6-2",
+      "biome": "Overworld",
+      "greedy": {
+        "max_x": 882,
+        "return": 797.0,
+        "steps": 228,
+        "flag_get": false,
+        "terminated": false,
+        "truncated": true
+      },
+      "sample_mean_x": 1047.3,
+      "sample_peak_x": 1378,
+      "sample_wins": 0,
+      "sample_episodes": 3,
+      "sample_runs": [
+        {
+          "max_x": 882,
+          "return": 796.0,
+          "steps": 245,
+          "flag_get": false,
+          "terminated": false,
+          "truncated": true
+        },
+        {
+          "max_x": 882,
+          "return": 796.0,
+          "steps": 230,
+          "flag_get": false,
+          "terminated": false,
+          "truncated": true
+        },
+        {
+          "max_x": 1378,
+          "return": 1276.0,
+          "steps": 310,
+          "flag_get": false,
+          "terminated": false,
+          "truncated": true
+        }
+      ]
+    },
+    {
+      "stage": "6-3",
+      "biome": "Athletics",
+      "greedy": {
+        "max_x": 279,
+        "return": 215.0,
+        "steps": 41,
+        "flag_get": false,
+        "terminated": true,
+        "truncated": false
+      },
+      "sample_mean_x": 410.7,
+      "sample_peak_x": 471,
+      "sample_wins": 0,
+      "sample_episodes": 3,
+      "sample_runs": [
+        {
+          "max_x": 370,
+          "return": 303.0,
+          "steps": 52,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 391,
+          "return": 323.0,
+          "steps": 55,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 471,
+          "return": 399.0,
+          "steps": 73,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        }
+      ]
+    },
+    {
+      "stage": "6-4",
+      "biome": "Castle",
+      "greedy": {
+        "max_x": 334,
+        "return": 269.0,
+        "steps": 46,
+        "flag_get": false,
+        "terminated": true,
+        "truncated": false
+      },
+      "sample_mean_x": 338.7,
+      "sample_peak_x": 343,
+      "sample_wins": 0,
+      "sample_episodes": 3,
+      "sample_runs": [
+        {
+          "max_x": 343,
+          "return": 277.0,
+          "steps": 48,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 334,
+          "return": 268.0,
+          "steps": 46,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 339,
+          "return": 272.0,
+          "steps": 49,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        }
+      ]
+    },
+    {
+      "stage": "7-1",
+      "biome": "Overworld",
+      "greedy": {
+        "max_x": 357,
+        "return": 290.0,
+        "steps": 54,
+        "flag_get": false,
+        "terminated": true,
+        "truncated": false
+      },
+      "sample_mean_x": 321.0,
+      "sample_peak_x": 365,
+      "sample_wins": 0,
+      "sample_episodes": 3,
+      "sample_runs": [
+        {
+          "max_x": 250,
+          "return": 186.0,
+          "steps": 34,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 365,
+          "return": 298.0,
+          "steps": 50,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 348,
+          "return": 280.0,
+          "steps": 59,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        }
+      ]
+    },
+    {
+      "stage": "7-2",
+      "biome": "Underwater",
+      "greedy": {
+        "max_x": 298,
+        "return": 233.0,
+        "steps": 41,
+        "flag_get": false,
+        "terminated": true,
+        "truncated": false
+      },
+      "sample_mean_x": 396.7,
+      "sample_peak_x": 514,
+      "sample_wins": 0,
+      "sample_episodes": 3,
+      "sample_runs": [
+        {
+          "max_x": 514,
+          "return": 439.0,
+          "steps": 174,
+          "flag_get": false,
+          "terminated": false,
+          "truncated": true
+        },
+        {
+          "max_x": 514,
+          "return": 438.0,
+          "steps": 180,
+          "flag_get": false,
+          "terminated": false,
+          "truncated": true
+        },
+        {
+          "max_x": 162,
+          "return": 97.0,
+          "steps": 124,
+          "flag_get": false,
+          "terminated": false,
+          "truncated": true
+        }
+      ]
+    },
+    {
+      "stage": "7-3",
+      "biome": "Athletics",
+      "greedy": {
+        "max_x": 362,
+        "return": 297.0,
+        "steps": 50,
+        "flag_get": false,
+        "terminated": true,
+        "truncated": false
+      },
+      "sample_mean_x": 489.7,
+      "sample_peak_x": 695,
+      "sample_wins": 0,
+      "sample_episodes": 3,
+      "sample_runs": [
+        {
+          "max_x": 695,
+          "return": 616.0,
+          "steps": 109,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 377,
+          "return": 308.0,
+          "steps": 59,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 397,
+          "return": 328.0,
+          "steps": 58,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        }
+      ]
+    },
+    {
+      "stage": "7-4",
+      "biome": "Castle",
+      "greedy": {
+        "max_x": 361,
+        "return": 295.0,
+        "steps": 54,
+        "flag_get": false,
+        "terminated": true,
+        "truncated": false
+      },
+      "sample_mean_x": 322.0,
+      "sample_peak_x": 359,
+      "sample_wins": 0,
+      "sample_episodes": 3,
+      "sample_runs": [
+        {
+          "max_x": 299,
+          "return": 234.0,
+          "steps": 41,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 359,
+          "return": 291.0,
+          "steps": 54,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 308,
+          "return": 242.0,
+          "steps": 44,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        }
+      ]
+    },
+    {
+      "stage": "8-1",
+      "biome": "Overworld",
+      "greedy": {
+        "max_x": 1062,
+        "return": 977.0,
+        "steps": 150,
+        "flag_get": false,
+        "terminated": true,
+        "truncated": false
+      },
+      "sample_mean_x": 568.7,
+      "sample_peak_x": 1060,
+      "sample_wins": 0,
+      "sample_episodes": 3,
+      "sample_runs": [
+        {
+          "max_x": 1060,
+          "return": 973.0,
+          "steps": 150,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 322,
+          "return": 257.0,
+          "steps": 45,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 324,
+          "return": 257.0,
+          "steps": 47,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        }
+      ]
+    },
+    {
+      "stage": "8-2",
+      "biome": "Overworld",
+      "greedy": {
+        "max_x": 201,
+        "return": 140.0,
+        "steps": 27,
+        "flag_get": false,
+        "terminated": true,
+        "truncated": false
+      },
+      "sample_mean_x": 277.3,
+      "sample_peak_x": 340,
+      "sample_wins": 0,
+      "sample_episodes": 3,
+      "sample_runs": [
+        {
+          "max_x": 246,
+          "return": 184.0,
+          "steps": 37,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 246,
+          "return": 183.0,
+          "steps": 37,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 340,
+          "return": 272.0,
+          "steps": 63,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        }
+      ]
+    },
+    {
+      "stage": "8-3",
+      "biome": "Overworld",
+      "greedy": {
+        "max_x": 427,
+        "return": 358.0,
+        "steps": 64,
+        "flag_get": false,
+        "terminated": true,
+        "truncated": false
+      },
+      "sample_mean_x": 634.7,
+      "sample_peak_x": 1418,
+      "sample_wins": 0,
+      "sample_episodes": 3,
+      "sample_runs": [
+        {
+          "max_x": 1418,
+          "return": 1317.0,
+          "steps": 224,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 267,
+          "return": 203.0,
+          "steps": 36,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 219,
+          "return": 155.0,
+          "steps": 32,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        }
+      ]
+    },
+    {
+      "stage": "8-4",
+      "biome": "Castle",
+      "greedy": {
+        "max_x": 145,
+        "return": 86.0,
+        "steps": 19,
+        "flag_get": false,
+        "terminated": true,
+        "truncated": false
+      },
+      "sample_mean_x": 487.0,
+      "sample_peak_x": 1137,
+      "sample_wins": 0,
+      "sample_episodes": 3,
+      "sample_runs": [
+        {
+          "max_x": 146,
+          "return": 85.0,
+          "steps": 20,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 1137,
+          "return": 1046.0,
+          "steps": 168,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        },
+        {
+          "max_x": 178,
+          "return": 115.0,
+          "steps": 26,
+          "flag_get": false,
+          "terminated": true,
+          "truncated": false
+        }
+      ]
+    }
+  ]
+}

@@ -51,3 +51,11 @@ checkpoints/
 
 # Compressed archives
 *.zip
+
+# Reports, presentation decks, scripts, and generated figures
+reports/
+logs/*.png
+*.pptx
+~$*
+scripts/generate_ieee_figures.py
+scripts/generate_presentation.py

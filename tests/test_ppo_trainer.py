@@ -210,12 +210,111 @@ class TestPPOTrainer(unittest.TestCase):
             saved = torch.load(latest_p, map_location="cpu", weights_only=False)
 
             self.assertIn("optimizer_state_dict", saved)
+            self.assertIn("reward_normalizer_state_dict", saved)
+            self.assertIsNotNone(saved["reward_normalizer_state_dict"])
             self.assertIn("lr", saved)
             self.assertIn("model_state_dict", saved)
             self.assertIn("iteration", saved)
             self.assertIn("timesteps", saved)
             self.assertEqual(saved["timesteps"], 8)
         env.close()
+
+    def test_reward_normalizer(self):
+        """RewardNormalizer scales by running return std, preserves sign, clips spikes, and round-trips state."""
+        from src.ppo_trainer import RewardNormalizer
+
+        rn = RewardNormalizer(num_envs=2, gamma=0.99, clip=10.0)
+
+        # Feed mixed positive/negative rewards including large event spikes
+        raw_seq = [1.0, 2.0, 1.5, 15.0, -0.1, -25.0, 50.0, 0.5]
+        norm_seq = []
+        for i, r in enumerate(raw_seq):
+            done = (i == 5)
+            nr = rn.normalize(r, env_idx=0, done=done)
+            norm_seq.append(nr)
+            # Clipping bound must always be respected
+            self.assertLessEqual(abs(nr), 10.0)
+            # Sign must always be preserved (no mean subtraction)
+            if r > 0:
+                self.assertGreater(nr, 0.0)
+            elif r < 0:
+                self.assertLess(nr, 0.0)
+
+        # Return tracker must reset to 0 after done=True (step 5), so step 6 starts fresh
+        self.assertAlmostEqual(rn.returns[0], 50.0 * 0.99 + 0.5, places=4)
+        # Running variance should be > 1.0 after large spikes
+        self.assertGreater(rn.rms.var, 1.0)
+
+        # Extreme spike clipping test (after sufficient sample history so std doesn't absorb the spike)
+        rn_clip = RewardNormalizer(num_envs=2, gamma=0.99, clip=10.0)
+        for _ in range(200):
+            rn_clip.normalize(1.0, env_idx=0, done=True)
+        extreme = rn_clip.normalize(1e6, env_idx=1, done=True)
+        self.assertEqual(extreme, 10.0)
+        self.assertEqual(rn_clip.returns[1], 0.0)
+
+        # State dict round-trip (env_idx=1 starts fresh at 0.0 on both, matching --resume reset)
+        state = rn.state_dict()
+        rn2 = RewardNormalizer(num_envs=2, gamma=0.99, clip=10.0)
+        rn2.load_state_dict(state)
+        self.assertAlmostEqual(rn2.rms.mean, rn.rms.mean, places=6)
+        self.assertAlmostEqual(rn2.rms.var, rn.rms.var, places=6)
+        self.assertAlmostEqual(rn2.rms.count, rn.rms.count, places=6)
+        self.assertAlmostEqual(rn2.normalize(5.0, env_idx=1), rn.normalize(5.0, env_idx=1), places=6)
+
+    def test_resume_checkpoint_and_lr_guard(self):
+        """Resume must strictly resolve against ckpt_out (never silently load v2) and guard against frozen LR."""
+        import tempfile
+        from src.ppo_trainer import resolve_effective_lr, resolve_resume_checkpoint
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            # Create a high-iteration v2 checkpoint alongside a fresh v3 target
+            v2_latest = tmp / "connectome_ppo_v2_latest.pt"
+            torch.save({"iteration": 2078, "timesteps": 1063936}, v2_latest)
+
+            v3_out = tmp / "connectome_ppo_v3.pt"
+            # When v3 does not exist yet, resolve_resume_checkpoint MUST return None (not v2!)
+            self.assertIsNone(resolve_resume_checkpoint(v3_out, None))
+
+            # When v3_latest exists, it must resolve strictly to v3_latest
+            v3_latest = tmp / "connectome_ppo_v3_latest.pt"
+            torch.save({"iteration": 214, "timesteps": 219136}, v3_latest)
+            self.assertEqual(resolve_resume_checkpoint(v3_out, None), str(v3_latest))
+
+            # Explicit --checkpoint-in always wins
+            self.assertEqual(resolve_resume_checkpoint(v3_out, str(v2_latest)), str(v2_latest))
+
+        # LR guard: frozen LR (1e-7) resets to <=1e-4; mid-run LR (1.4e-4) is preserved; explicit --lr wins
+        self.assertAlmostEqual(resolve_effective_lr(1e-7, 2.5e-4, 1e-5, resume=True, explicit_lr=False), 1e-4)
+        self.assertAlmostEqual(resolve_effective_lr(1e-5, 2.5e-4, 1e-5, resume=True, explicit_lr=False), 1e-4)
+        self.assertAlmostEqual(resolve_effective_lr(1.4e-4, 2.5e-4, 1e-5, resume=True, explicit_lr=False), 1.4e-4)
+        self.assertAlmostEqual(resolve_effective_lr(1.4e-4, 5e-5, 1e-5, resume=True, explicit_lr=True), 5e-5)
+
+    def test_multistage_vector_env(self):
+        """VectorMarioEnv with multiple stages starts workers on distinct stages and collects valid rollouts."""
+        from src.environment import VectorMarioEnv
+
+        vec_env = VectorMarioEnv(num_envs=2, stages=["1-1", "2-1"], frame_stack=4, frame_skip=4, auto_unlatch=True)
+        obs, infos = vec_env.reset(seed=42)
+        self.assertEqual(obs.shape, (2, 4, 84, 84))
+        self.assertEqual(infos[0]["stage"], "1-1")
+        self.assertEqual(infos[1]["stage"], "2-1")
+
+        # Next reset cycles each worker to the other stage
+        obs2, infos2 = vec_env.reset(seed=43)
+        self.assertEqual(infos2[0]["stage"], "2-1")
+        self.assertEqual(infos2[1]["stage"], "1-1")
+
+        model = BaselineMarioPolicy(in_channels=4, hidden_dim=64).to(self.device)
+        trainer = PPOTrainer(model=model, env=vec_env, device=self.device)
+        buf = RolloutBuffer(buffer_size=8, obs_shape=(4, 84, 84), device=self.device)
+        _, _, roll_stats, b_vals = trainer.collect_rollout(buf, obs2, None, seq_len=4)
+        up_stats = trainer.update(buffer=buf, bootstrap_val=b_vals, ppo_epochs=1, mini_batch_size=8, seq_len=4)
+        vec_env.close()
+
+        self.assertTrue(buf.is_full())
+        self.assertFalse(torch.isnan(torch.tensor(up_stats["policy_loss"])))
 
 
 

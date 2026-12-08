@@ -204,13 +204,13 @@ class Mario2DEnv:
                     base.load_state(snap)
                     if hasattr(base, "_did_reset"):
                         base._did_reset()
-                    obs, _, _, _, step_info = self.env.step(0)
+                    obs, _, _, _, step_info = self._raw_step(0)
                     info.update(step_info)
 
         # Random no-op starts (deterministic given the seed)
         if self.noop_max > 0:
             for _ in range(int(self._rng.integers(0, self.noop_max + 1))):
-                obs, _, term, trunc, info = self.env.step(0)
+                obs, _, term, trunc, info = self._raw_step(0)
                 if term or trunc:
                     res = self.env.reset()
                     obs, info = (res[0], res[1]) if isinstance(res, tuple) else (res, {})
@@ -330,14 +330,90 @@ class MarioMacroActionWrapper:
         return getattr(self.env, name)
 
 
+class MultiStageMarioEnv:
+    """Multi-stage Mario wrapper that cycles/samples across a list of stages on each reset.
+
+    Lazily caches one Mario2DEnv instance per stage for instant zero-overhead stage switching.
+    """
+
+    def __init__(self, stages: List[str], stage_offset: int = 0, **env_kwargs):
+        self.stages = [s.strip() for s in stages if s.strip()]
+        if not self.stages:
+            self.stages = ["1-1"]
+        self._env_kwargs = dict(env_kwargs)
+        self._env_kwargs.pop("rom_id", None)
+        self._envs: dict[str, Mario2DEnv] = {}
+        self._stage_cursor = int(stage_offset) % len(self.stages)
+        self.current_stage = self.stages[self._stage_cursor]
+        first_env = self._get_or_create(self.current_stage)
+        self.action_space_n = first_env.action_space_n
+        self.frame_stack = first_env.frame_stack
+        self.frame_skip = first_env.frame_skip
+
+    def _to_rom_id(self, stage: str) -> str:
+        return stage if stage.startswith("SuperMarioBros") else f"SuperMarioBros-{stage}-v0"
+
+    def _get_or_create(self, stage: str) -> Mario2DEnv:
+        if stage not in self._envs:
+            self._envs[stage] = Mario2DEnv(rom_id=self._to_rom_id(stage), **self._env_kwargs)
+        return self._envs[stage]
+
+    @property
+    def current_env(self) -> Mario2DEnv:
+        return self._envs[self.current_stage]
+
+    @property
+    def ram(self) -> np.ndarray:
+        return self.current_env.ram
+
+    @property
+    def screen(self) -> np.ndarray:
+        return self.current_env.screen
+
+    def reset(self, seed: int | None = None, use_start_states: bool = True) -> Tuple[torch.Tensor, dict[str, Any]]:
+        self.current_stage = self.stages[self._stage_cursor % len(self.stages)]
+        self._stage_cursor += 1
+        env = self._get_or_create(self.current_stage)
+        obs, info = env.reset(seed=seed, use_start_states=use_start_states)
+        info = dict(info)
+        info["stage"] = self.current_stage
+        return obs, info
+
+    def step(self, action: int) -> Tuple[torch.Tensor, float, bool, bool, dict[str, Any]]:
+        obs, reward, terminated, truncated, info = self.current_env.step(action)
+        info["stage"] = self.current_stage
+        return obs, reward, terminated, truncated, info
+
+    def render(self) -> Any:
+        return self.current_env.render()
+
+    def close(self) -> None:
+        for env in self._envs.values():
+            env.close()
+        self._envs.clear()
+
+
 class VectorMarioEnv:
     """Thread-parallel vectorized environment runner for multiple Mario2DEnv instances."""
 
-    def __init__(self, num_envs: int = 4, **env_kwargs):
+    def __init__(self, num_envs: int = 4, stages: Optional[List[str]] = None, **env_kwargs):
         from concurrent.futures import ThreadPoolExecutor
 
         self.num_envs = max(1, num_envs)
-        self.envs = [Mario2DEnv(**env_kwargs) for _ in range(self.num_envs)]
+        self.stages = [s.strip() for s in stages if s.strip()] if stages else None
+        if self.stages and len(self.stages) > 1:
+            self.envs = [
+                MultiStageMarioEnv(stages=self.stages, stage_offset=i, **env_kwargs)
+                for i in range(self.num_envs)
+            ]
+        elif self.stages and len(self.stages) == 1:
+            st = self.stages[0]
+            rom_id = st if st.startswith("SuperMarioBros") else f"SuperMarioBros-{st}-v0"
+            kw = dict(env_kwargs)
+            kw["rom_id"] = rom_id
+            self.envs = [Mario2DEnv(**kw) for _ in range(self.num_envs)]
+        else:
+            self.envs = [Mario2DEnv(**env_kwargs) for _ in range(self.num_envs)]
         self.executor = ThreadPoolExecutor(max_workers=self.num_envs)
         self.action_space_n = self.envs[0].action_space_n
         self.frame_stack = self.envs[0].frame_stack
@@ -372,6 +448,7 @@ class VectorMarioEnv:
             if term_list[i] or trunc_list[i]:
                 new_obs, new_info = self.envs[i].reset()
                 info_list[i]["terminal_observation"] = obs_list[i]
+                info_list[i]["reset_info"] = new_info
                 obs_final[i] = new_obs
 
         return torch.stack(obs_final, dim=0), list(rew_list), list(term_list), list(trunc_list), list(info_list)

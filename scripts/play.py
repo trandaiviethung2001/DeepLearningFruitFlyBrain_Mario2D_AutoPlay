@@ -54,6 +54,12 @@ def parse_args():
         help="Path to model checkpoint (defaults to best v3 checkpoint)",
     )
     parser.add_argument(
+        "--stage",
+        type=str,
+        default="1-1",
+        help="Super Mario Bros stage to play, e.g. 1-1, 1-2, 2-1, 4-1, 8-4 (default: 1-1)",
+    )
+    parser.add_argument(
         "--seed",
         type=int,
         default=1000,
@@ -97,9 +103,9 @@ def parse_args():
     )
     parser.add_argument(
         "--auto-unlatch",
-        action="store_true",
-        default=False,
-        help="Enable auto-unlatching of button A on ground (default: False)",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Enable/disable auto-unlatching of button A on ground (defaults to checkpoint config)",
     )
     parser.add_argument(
         "--sample",
@@ -149,38 +155,47 @@ def load_agent(model_type: str, checkpoint_path: str, device: torch.device):
 
     policy.to(device)
     policy.eval()
-    return policy, in_channels
+    cfg = ckpt.get("config", {}) or {}
+    return policy, in_channels, cfg
 
 
 def main():
     args = parse_args()
     device = torch.device(args.device)
 
-    # Set default checkpoint if not provided
+    # Set default checkpoint if not provided (newest version first)
     if not args.checkpoint:
-        v2_path = REPO_ROOT / "checkpoints" / f"{args.model}_ppo_v2.pt"
-        v3_path = REPO_ROOT / "checkpoints" / f"{args.model}_ppo_v3.pt"
-        if v2_path.exists():
-            args.checkpoint = str(v2_path)
-        elif v3_path.exists():
-            args.checkpoint = str(v3_path)
+        for ver in ("v4", "v3", "v2"):
+            cand = REPO_ROOT / "checkpoints" / f"{args.model}_ppo_{ver}.pt"
+            if cand.exists():
+                args.checkpoint = str(cand)
+                break
         else:
-            args.checkpoint = str(v2_path)
+            args.checkpoint = str(REPO_ROOT / "checkpoints" / f"{args.model}_ppo_v4.pt")
 
-    policy, in_channels = load_agent(args.model, args.checkpoint, device)
+    policy, in_channels, ckpt_cfg = load_agent(args.model, args.checkpoint, device)
+    auto_unlatch = (
+        bool(args.auto_unlatch)
+        if args.auto_unlatch is not None
+        else bool(ckpt_cfg.get("auto_unlatch", False))
+    )
+    frame_skip = int(ckpt_cfg.get("frame_skip", 4))
 
+    rom_id = args.stage if args.stage.startswith("SuperMarioBros") else f"SuperMarioBros-{args.stage}-v0"
     render_mode = "human" if args.gui else "rgb_array"
     smooth_render = bool(args.gui and args.smooth)
     print("\n" + "=" * 65)
     print(f"STARTING LIVE GAMEPLAY: {args.model.upper()} POLICY")
-    print(f"Device: {device} | GUI Window: {args.gui} | Speed Multiplier: {args.speed}x")
+    print(f"Stage: World {args.stage} ({rom_id}) | Device: {device} | GUI: {args.gui} | Speed: {args.speed}x")
     print(f"Seed: {args.seed} | Checkpoint: {Path(args.checkpoint).name} | Smooth 60 FPS: {smooth_render}")
+    print(f"Auto-Unlatch: {auto_unlatch} | Frame Skip: {frame_skip} | Mode: {'sample' if args.sample else 'greedy'}")
     print("=" * 65)
 
     env = Mario2DEnv(
+        rom_id=rom_id,
         frame_stack=in_channels,
-        frame_skip=4,
-        auto_unlatch=args.auto_unlatch,
+        frame_skip=frame_skip,
+        auto_unlatch=auto_unlatch,
         render_mode=render_mode,
         smooth_render=smooth_render,
         speed=args.speed,

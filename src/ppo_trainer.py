@@ -43,7 +43,7 @@ from torch.distributions import Categorical
 
 from src.baseline_model import BaselineMarioPolicy
 from src.connectome_model import ConnectomeMarioPolicy
-from src.environment import Mario2DEnv, VectorMarioEnv, WORLD_1_1_FLAG_X
+from src.environment import Mario2DEnv, MultiStageMarioEnv, VectorMarioEnv, WORLD_1_1_FLAG_X
 
 ACTION_NAMES = ["NOOP", "RIGHT", "LEFT", "JUMP", "RIGHT+JUMP"]
 
@@ -252,6 +252,96 @@ class MarioRewardShaper:
 DopamineRewardShaper = MarioRewardShaper
 
 
+class RunningMeanStd:
+    """Welford's online algorithm for tracking running mean and variance."""
+
+    def __init__(self, epsilon: float = 1e-4):
+        self.mean: float = 0.0
+        self.var: float = 1.0
+        self.count: float = epsilon
+
+    def update(self, x: float) -> None:
+        batch_mean = float(x)
+        batch_var = 0.0
+        batch_count = 1.0
+        self.update_from_moments(batch_mean, batch_var, batch_count)
+
+    def update_from_moments(self, batch_mean: float, batch_var: float, batch_count: float) -> None:
+        delta = batch_mean - self.mean
+        tot_count = self.count + batch_count
+
+        new_mean = self.mean + delta * batch_count / tot_count
+        m_a = self.var * self.count
+        m_b = batch_var * batch_count
+        m2 = m_a + m_b + (delta ** 2) * self.count * batch_count / tot_count
+        new_var = m2 / tot_count
+
+        self.mean = float(new_mean)
+        self.var = float(max(new_var, 1e-8))
+        self.count = float(tot_count)
+
+    def state_dict(self) -> Dict[str, float]:
+        return {"mean": self.mean, "var": self.var, "count": self.count}
+
+    def load_state_dict(self, state: Dict[str, float]) -> None:
+        self.mean = float(state.get("mean", 0.0))
+        self.var = float(max(state.get("var", 1.0), 1e-8))
+        self.count = float(state.get("count", 1e-4))
+
+
+class RewardNormalizer:
+    """PPO Return-Variance Reward Normalizer (CleanRL / SB3 VecNormalize standard).
+
+    Tracks running variance of discounted returns G_t = gamma * G_{t-1} + r_t
+    and scales each step reward by 1 / sqrt(Var(G) + eps), then clips to [-clip, clip].
+    Does NOT subtract the mean so reward signs and optimal policies are preserved.
+    """
+
+    def __init__(
+        self,
+        num_envs: int = 1,
+        gamma: float = 0.99,
+        clip: float = 10.0,
+        epsilon: float = 1e-8,
+    ):
+        self.num_envs = max(1, int(num_envs))
+        self.gamma = float(gamma)
+        self.clip = float(clip)
+        self.epsilon = float(epsilon)
+        self.rms = RunningMeanStd()
+        self.returns = np.zeros(self.num_envs, dtype=np.float64)
+
+    def normalize(self, reward: float, env_idx: int = 0, done: bool = False) -> float:
+        """Update running return stats and return scaled, clipped reward."""
+        r = float(reward)
+        self.returns[env_idx] = self.returns[env_idx] * self.gamma + r
+        self.rms.update(self.returns[env_idx])
+        norm_r = r / float(np.sqrt(self.rms.var + self.epsilon))
+        norm_r = float(np.clip(norm_r, -self.clip, self.clip))
+        if done:
+            self.returns[env_idx] = 0.0
+        return norm_r
+
+    def reset_env(self, env_idx: int = 0) -> None:
+        self.returns[env_idx] = 0.0
+
+    def state_dict(self) -> Dict[str, Any]:
+        return {
+            "rms": self.rms.state_dict(),
+            "gamma": self.gamma,
+            "clip": self.clip,
+            "epsilon": self.epsilon,
+        }
+
+    def load_state_dict(self, state: Dict[str, Any]) -> None:
+        if "rms" in state:
+            self.rms.load_state_dict(state["rms"])
+        self.gamma = float(state.get("gamma", self.gamma))
+        self.clip = float(state.get("clip", self.clip))
+        self.epsilon = float(state.get("epsilon", self.epsilon))
+        self.returns = np.zeros(self.num_envs, dtype=np.float64)
+
+
 class RolloutBuffer:
     """Stores on-policy rollout transitions for PPO optimization."""
 
@@ -328,7 +418,10 @@ class PPOTrainer:
         enemy_kill_bonus: float = 15.0,
         render: bool = False,
         anneal_lr: bool = True,
+        min_lr: float = 1e-5,
         use_amp: bool = True,
+        normalize_reward: bool = True,
+        reward_clip: float = 10.0,
     ):
         self.model = model.to(device)
         self.env = env
@@ -341,12 +434,20 @@ class PPOTrainer:
         self.max_grad_norm = max_grad_norm
         self.base_lr = lr
         self.anneal_lr = anneal_lr
+        self.min_lr = float(max(1e-7, min_lr))
         self.use_amp = use_amp and (self.device.type == "cuda")
         self.scaler = torch.amp.GradScaler("cuda", enabled=self.use_amp)
         self.render = render
+        self.normalize_reward = normalize_reward
+        self.reward_clip = reward_clip
 
         self.is_vector_env = hasattr(env, "num_envs") and env.num_envs > 1
         self.num_envs = env.num_envs if self.is_vector_env else 1
+        self.reward_normalizer: Optional[RewardNormalizer] = (
+            RewardNormalizer(num_envs=self.num_envs, gamma=gamma, clip=reward_clip)
+            if normalize_reward
+            else None
+        )
 
         if use_shaping and use_dopamine:
             self.shapers = [
@@ -454,10 +555,16 @@ class PPOTrainer:
                     cur_lens[e] += 1
                     cur_max_xs[e] = max(cur_max_xs[e], int(info.get("x_pos", 40)))
 
+                    buf_r = (
+                        self.reward_normalizer.normalize(step_r, env_idx=e, done=done)
+                        if self.reward_normalizer is not None
+                        else step_r
+                    )
+
                     env_records[e].append({
                         "obs": obs[e],
                         "action": act,
-                        "reward": step_r,
+                        "reward": buf_r,
                         "raw_reward": raw_r,
                         "terminated": term,
                         "truncated": trunc,
@@ -477,11 +584,12 @@ class PPOTrainer:
                         cur_max_xs[e] = 40
 
                         if self.shapers:
+                            r_info = info.get("reset_info") or {}
                             self.shapers[e].reset(
-                                initial_x=int(info.get("x_pos", 40)),
-                                initial_score=int(info.get("score", 0)),
-                                initial_coins=int(info.get("coins", 0)),
-                                initial_status=str(info.get("status", "small")),
+                                initial_x=int(r_info.get("x_pos", 40)),
+                                initial_score=int(r_info.get("score", 0)),
+                                initial_coins=int(r_info.get("coins", 0)),
+                                initial_status=str(r_info.get("status", "small")),
                             )
                         next_h[e] = self.model.init_hidden(1, self.device)[0]
 
@@ -562,10 +670,16 @@ class PPOTrainer:
             cur_len += 1
             cur_max_x = max(cur_max_x, int(info.get("x_pos", 40)))
 
+            buf_reward = (
+                self.reward_normalizer.normalize(step_reward, env_idx=0, done=done)
+                if self.reward_normalizer is not None
+                else step_reward
+            )
+
             buffer.add(
                 obs=obs,
                 action=action,
-                reward=step_reward,
+                reward=buf_reward,
                 raw_reward=raw_r,
                 terminated=term,
                 truncated=trunc,
@@ -865,7 +979,7 @@ class PPOTrainer:
         print(f"\n{'=' * 60}")
         print(f"PPO TRAINING: Steps = {timesteps:,} -> {target_timesteps:,} (+{total_timesteps:,}) | Rollout = {rollout_steps} | Device = {self.device}")
         print(f"Envs = {self.num_envs} | Frame Stack = {self.env.frame_stack} | Frame Skip = {self.env.frame_skip} | Seq Len = {seq_len}")
-        print(f"AMP = {self.use_amp} | Anneal LR = {self.anneal_lr} (Base: {self.base_lr:.2e})")
+        print(f"AMP = {self.use_amp} | Anneal LR = {self.anneal_lr} (Base: {self.base_lr:.2e}) | NormReward = {self.normalize_reward} (Clip: ±{self.reward_clip})")
         if initial_timesteps > 0:
             print(f"Resumed from Step: {initial_timesteps:,} | Best Shaped Reward: {best_reward:.1f}")
         print(f"{'=' * 60}")
@@ -876,7 +990,7 @@ class PPOTrainer:
 
             if self.anneal_lr:
                 frac = max(0.0, 1.0 - ((timesteps - initial_timesteps) / max(1, total_timesteps)))
-                lr_now = max(1e-7, self.base_lr * frac)
+                lr_now = max(self.min_lr, self.base_lr * frac)
                 for param_group in self.optimizer.param_groups:
                     param_group["lr"] = lr_now
             else:
@@ -905,6 +1019,9 @@ class PPOTrainer:
                 "model_state_dict": self.model.state_dict(),
                 "optimizer_state_dict": self.optimizer.state_dict(),
                 "scaler_state_dict": self.scaler.state_dict() if self.use_amp else None,
+                "reward_normalizer_state_dict": (
+                    self.reward_normalizer.state_dict() if self.reward_normalizer is not None else None
+                ),
                 "lr": lr_now,
                 "mean_raw_reward": raw_r,
                 "mean_shaped_reward": shaped_r,
@@ -950,6 +1067,48 @@ class PPOTrainer:
 
 
 
+def resolve_resume_checkpoint(ckpt_out: Path, checkpoint_in: Optional[str] = None) -> Optional[str]:
+    """Resolve checkpoint path for --resume strictly scoped to ckpt_out unless --checkpoint-in is given."""
+    if checkpoint_in:
+        return checkpoint_in
+    latest_cand = ckpt_out.parent / f"{ckpt_out.stem}_latest{ckpt_out.suffix}"
+    candidates = [latest_cand, ckpt_out]
+    best_cand: Optional[Path] = None
+    best_iter = -1
+    for cand in candidates:
+        if cand.exists():
+            try:
+                c_data = torch.load(cand, map_location="cpu", weights_only=False)
+                it = int(c_data.get("iteration", 0))
+                if it > best_iter:
+                    best_iter = it
+                    best_cand = cand
+            except Exception:
+                if best_cand is None:
+                    best_cand = cand
+    return str(best_cand) if best_cand is not None else None
+
+
+def resolve_effective_lr(
+    saved_lr: Optional[float],
+    args_lr: float,
+    min_lr: float,
+    resume: bool,
+    explicit_lr: bool,
+) -> float:
+    """Preserve mid-run LR on --resume, but guard against resuming at a frozen floor LR."""
+    if explicit_lr or not resume or saved_lr is None:
+        return float(args_lr)
+    if saved_lr <= min_lr * 1.05:
+        reset_lr = min(float(args_lr), 1e-4)
+        print(
+            f"[LR Guard] Saved LR ({saved_lr:.2e}) is at/below floor ({min_lr:.2e}); "
+            f"resetting LR to {reset_lr:.2e} to prevent frozen training."
+        )
+        return reset_lr
+    return float(saved_lr)
+
+
 def main():
     parser = argparse.ArgumentParser(description="PPO Trainer for Mario Policies")
     parser.add_argument("--model-type", type=str, default="connectome", choices=["connectome", "baseline"])
@@ -959,7 +1118,8 @@ def main():
     parser.add_argument("--frame-stack", type=int, default=4, help="Frame stack count (default: 4)")
     parser.add_argument("--frame-skip", type=int, default=4, help="Frame skip count (default: 4)")
     parser.add_argument("--lr", type=float, default=2.5e-4, help="Learning rate")
-    parser.add_argument("--anneal-lr", action=argparse.BooleanOptionalAction, default=True, help="Anneal learning rate linearly to 0 (default: True)")
+    parser.add_argument("--min-lr", type=float, default=1e-5, help="Minimum LR floor during annealing to prevent frozen training (default: 1e-5)")
+    parser.add_argument("--anneal-lr", action=argparse.BooleanOptionalAction, default=True, help="Anneal learning rate linearly to min-lr (default: True)")
     parser.add_argument("--amp", action=argparse.BooleanOptionalAction, default=True, help="Automatic Mixed Precision FP16 on CUDA (default: True)")
     parser.add_argument("--ent-coef", type=float, default=0.02, help="Entropy coefficient")
     parser.add_argument("--checkpoint-in", type=str, default=None, help="Input pretrained checkpoint")
@@ -978,6 +1138,16 @@ def main():
     parser.add_argument("--powerup-bonus", type=float, default=5.0, help="Reward bonus for powerup collected (default: 5.0)")
     parser.add_argument("--flag-time-scale", type=float, default=0.05, help="Reward scaling for remaining time on flag clearance (default: 0.05)")
     parser.add_argument("--enemy-kill-bonus", type=float, default=15.0, help="Dopamine reward bonus for stomping or killing an enemy (default: 15.0)")
+    parser.add_argument("--normalize-reward", action=argparse.BooleanOptionalAction, default=True, help="Normalize step rewards by running return std (default: True)")
+    parser.add_argument("--reward-clip", type=float, default=10.0, help="Symmetric clip bound for normalized rewards (default: 10.0)")
+    parser.add_argument("--live-plot", action="store_true", default=False, help="Launch real-time browser dashboard while training")
+    parser.add_argument("--live-port", type=int, default=8765, help="Local port for live training dashboard (default: 8765)")
+    parser.add_argument(
+        "--stages",
+        type=str,
+        default="1-1",
+        help="Comma-separated Mario stages for training, e.g. '1-1' or '1-1,1-2,2-1,3-1,3-2,4-1,5-1,6-2' (default: '1-1')",
+    )
     args = parser.parse_args()
 
     torch.manual_seed(args.seed)
@@ -986,11 +1156,22 @@ def main():
     device = torch.device(
         "mps" if torch.backends.mps.is_available() else ("cuda" if torch.cuda.is_available() else "cpu")
     )
-    print(f"Device: {device}")
+    stages = [s.strip() for s in args.stages.split(",") if s.strip()] or ["1-1"]
+    print(f"Device: {device} | Stages: {stages}")
 
     if args.num_envs > 1:
         env = VectorMarioEnv(
             num_envs=args.num_envs,
+            stages=stages,
+            frame_stack=args.frame_stack,
+            frame_skip=args.frame_skip,
+            noop_max=30,
+            auto_unlatch=args.auto_unlatch,
+            render_mode="human" if args.render else None,
+        )
+    elif len(stages) > 1:
+        env = MultiStageMarioEnv(
+            stages=stages,
             frame_stack=args.frame_stack,
             frame_skip=args.frame_skip,
             noop_max=30,
@@ -998,7 +1179,10 @@ def main():
             render_mode="human" if args.render else None,
         )
     else:
+        st = stages[0]
+        rom_id = st if st.startswith("SuperMarioBros") else f"SuperMarioBros-{st}-v0"
         env = Mario2DEnv(
+            rom_id=rom_id,
             frame_stack=args.frame_stack,
             frame_skip=args.frame_skip,
             noop_max=30,
@@ -1023,28 +1207,16 @@ def main():
     saved_lr = None
     saved_optim_state = None
     saved_scaler_state = None
+    saved_reward_norm_state = None
 
-    ckpt_in_path = args.checkpoint_in
-    if args.resume and not ckpt_in_path:
-        candidates = [
-            Path(f"checkpoints/{args.model_type}_ppo_v2_latest.pt"),
-            Path(f"checkpoints/{args.model_type}_ppo_v2.pt"),
-        ]
-        best_cand = None
-        best_iter = -1
-        for cand in candidates:
-            if cand.exists():
-                try:
-                    c_data = torch.load(cand, map_location="cpu", weights_only=False)
-                    it = int(c_data.get("iteration", 0))
-                    if it > best_iter:
-                        best_iter = it
-                        best_cand = cand
-                except Exception:
-                    if best_cand is None:
-                        best_cand = cand
-        if best_cand is not None:
-            ckpt_in_path = str(best_cand)
+    ckpt_out = Path(args.checkpoint_out) if args.checkpoint_out else Path(f"checkpoints/{args.model_type}_ppo_v2.pt")
+    csv_log = Path(args.log_csv) if args.log_csv else Path(f"logs/{args.model_type}_ppo_v2_metrics.csv")
+
+    ckpt_in_path = (
+        resolve_resume_checkpoint(ckpt_out, args.checkpoint_in)
+        if args.resume
+        else args.checkpoint_in
+    )
 
     # Optional weight transfer / resume
     if ckpt_in_path and Path(ckpt_in_path).exists():
@@ -1064,12 +1236,10 @@ def main():
             saved_lr = ckpt.get("lr")
             saved_optim_state = ckpt.get("optimizer_state_dict")
             saved_scaler_state = ckpt.get("scaler_state_dict")
+            saved_reward_norm_state = ckpt.get("reward_normalizer_state_dict")
             print(f"Resuming: Iteration {init_iteration:,} | Steps {init_timesteps:,} | Best Reward {init_best_reward:.1f}")
             if saved_lr is not None:
                 print(f"Preserved Learning Rate: {saved_lr:.2e}")
-
-    ckpt_out = Path(args.checkpoint_out) if args.checkpoint_out else Path(f"checkpoints/{args.model_type}_ppo_v2.pt")
-    csv_log = Path(args.log_csv) if args.log_csv else Path(f"logs/{args.model_type}_ppo_v2_metrics.csv")
 
     config = {
         "model_type": args.model_type,
@@ -1079,6 +1249,7 @@ def main():
         "seq_len": args.seq_len,
         "auto_unlatch": args.auto_unlatch,
         "lr": args.lr,
+        "min_lr": args.min_lr,
         "anneal_lr": args.anneal_lr,
         "amp": args.amp,
         "ent_coef": args.ent_coef,
@@ -1086,10 +1257,19 @@ def main():
         "jump_penalty": args.jump_penalty,
         "stagnant_penalty": args.stagnant_penalty,
         "enemy_kill_bonus": args.enemy_kill_bonus,
+        "normalize_reward": args.normalize_reward,
+        "reward_clip": args.reward_clip,
+        "stages": stages,
         "seed": args.seed,
     }
 
-    effective_lr = saved_lr if (args.resume and saved_lr is not None and ("--lr" not in sys.argv)) else args.lr
+    effective_lr = resolve_effective_lr(
+        saved_lr=saved_lr,
+        args_lr=args.lr,
+        min_lr=args.min_lr,
+        resume=args.resume,
+        explicit_lr=("--lr" in sys.argv),
+    )
 
     trainer = PPOTrainer(
         model=model,
@@ -1107,7 +1287,10 @@ def main():
         enemy_kill_bonus=args.enemy_kill_bonus,
         render=args.render,
         anneal_lr=args.anneal_lr,
+        min_lr=args.min_lr,
         use_amp=args.amp,
+        normalize_reward=args.normalize_reward,
+        reward_clip=args.reward_clip,
     )
 
     if args.resume:
@@ -1123,20 +1306,39 @@ def main():
                 print("Restored GradScaler state dict.")
             except Exception as e:
                 print(f"Note: Could not restore GradScaler state dict: {e}")
+        if saved_reward_norm_state is not None and trainer.reward_normalizer is not None:
+            try:
+                trainer.reward_normalizer.load_state_dict(saved_reward_norm_state)
+                print(f"Restored RewardNormalizer state (return std={trainer.reward_normalizer.rms.var ** 0.5:.3f}).")
+            except Exception as e:
+                print(f"Note: Could not restore RewardNormalizer state: {e}")
 
-    trainer.train(
-        total_timesteps=args.total_timesteps,
-        rollout_steps=args.rollout_steps,
-        checkpoint_path=ckpt_out,
-        csv_log_path=csv_log,
-        config=config,
-        seq_len=args.seq_len,
-        initial_timesteps=init_timesteps,
-        initial_iteration=init_iteration,
-        initial_best_reward=init_best_reward,
-        start_lr=effective_lr,
-    )
-    env.close()
+    live_server = None
+    if args.live_plot:
+        try:
+            from scripts.live_training_monitor import start_live_monitor_thread
+            live_server, _ = start_live_monitor_thread(csv_path=csv_log, port=args.live_port, open_browser=True)
+        except Exception as e:
+            print(f"Note: Could not start live training monitor: {e}")
+
+    try:
+        trainer.train(
+            total_timesteps=args.total_timesteps,
+            rollout_steps=args.rollout_steps,
+            checkpoint_path=ckpt_out,
+            csv_log_path=csv_log,
+            config=config,
+            seq_len=args.seq_len,
+            initial_timesteps=init_timesteps,
+            initial_iteration=init_iteration,
+            initial_best_reward=init_best_reward,
+            start_lr=effective_lr,
+        )
+    finally:
+        if live_server is not None:
+            live_server.shutdown()
+            live_server.server_close()
+        env.close()
 
 
 if __name__ == "__main__":
